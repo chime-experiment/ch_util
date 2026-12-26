@@ -743,7 +743,7 @@ class CorrData(BaseData):
         nfreq = len(freq_sel)
 
         # Calculate the local frequency selection
-        n_local, f_start, f_end = mpitools.split_local(nfreq)
+        n_local, f_start, f_end = mpitools.split_local(nfreq, comm=comm)
         local_freq_sel = _ensure_1D_selection(
             _convert_to_slice(freq_sel[f_start:f_end])
         )
