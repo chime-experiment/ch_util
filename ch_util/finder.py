@@ -1559,13 +1559,13 @@ class BaseDataInterval(tuple):
         reader.select_time_range(self[1][0], self[1][1])
         return reader
 
-    def as_loaded_data(self, **kwargs):
+    def as_loaded_data(self, *, datasets=None, **kwargs):
         """Load data interval to memory as an :class:`andata.AnData` instance.
 
         Parameters
         ----------
-        datasets : list of strings
-            Passed on to :meth:`andata.AnData.from_acq_h5`
+        datasets : str or sequence of str, optional
+            Dataset names to load. By default, load all available datasets.
 
         Returns
         -------
@@ -1574,6 +1574,8 @@ class BaseDataInterval(tuple):
 
         """
         reader = self.as_reader()
+        if datasets is not None:
+            reader.dataset_sel = (datasets,) if isinstance(datasets, str) else datasets
         for k, v in kwargs.items():
             if v is not None:
                 setattr(reader, k, v)
@@ -1599,8 +1601,8 @@ class CorrDataInterval(BaseDataInterval):
             Passed on to :meth:`andata.CorrData.from_acq_h5`
         freq_sel : valid numpy index
             Passed on to :meth:`andata.CorrData.from_acq_h5`
-        datasets : list of strings
-            Passed on to :meth:`andata.CorrData.from_acq_h5`
+        datasets : str or sequence of str, optional
+            Dataset names to load. By default, load all available datasets.
 
         Returns
         -------
