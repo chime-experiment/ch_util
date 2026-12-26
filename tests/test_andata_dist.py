@@ -89,6 +89,17 @@ class TestLoadDist(unittest.TestCase):
         self.assertTrue((ad.index_map["freq"] == fmap).all())
         self.assertTrue((ad.index_map["time"]["ctime"] == tmap["ctime"]).all())
 
+    def test_load_freq_sel_comm_self(self):
+        """Each rank should read the full selection with a private communicator."""
+        fsel = [4, 18, 23, 27]
+        ad = andata.CorrData.from_acq_h5(
+            fnames, freq_sel=fsel, distributed=True, comm=MPI.COMM_SELF
+        )
+        expected = andata.CorrData.from_acq_h5(fnames, freq_sel=fsel)
+        np.testing.assert_array_equal(ad.index_map["freq"], fmap[fsel])
+        np.testing.assert_array_equal(ad.vis[:].local_array, expected.vis[:])
+        np.testing.assert_array_equal(ad.gain[:].local_array, expected.gain[:])
+
     def test_load_freq_sel(self):
         fsel = [4, 18, 23, 27]
 
@@ -103,14 +114,12 @@ class TestLoadDist(unittest.TestCase):
         self.assertEqual(ad.vis.shape, (len(fsel), nprod, ntime))
         self.assertEqual(ad.vis.local_shape, f_shape)
 
-        # Test that contents are correct
-        self.assertTrue((ad.vis[comm.rank] == ad_all.vis[comm.rank]).all())
-        self.assertTrue((ad.gain[comm.rank] == ad_all.gain[comm.rank]).all())
-
-        f_offset = (len(fsel) // comm.size * comm.rank,) + (0, 0)
-
-        # Test that offset is correct
-        self.assertEqual(ad.vis.local_offset, f_offset)
+        # Compare this rank's local data with its slice of the serial read.
+        start = f_shape[0] * comm.rank
+        local = slice(start, start + f_shape[0])
+        self.assertEqual(ad.vis.local_offset, (start, 0, 0))
+        np.testing.assert_array_equal(ad.vis[:].local_array, ad_all.vis[local])
+        np.testing.assert_array_equal(ad.gain[:].local_array, ad_all.gain[local])
 
         # Redistribute across times and redo the same tests
         ad.redistribute("time")
